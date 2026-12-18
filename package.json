@@ -1,0 +1,183 @@
+{
+  "name": "datadog-observe",
+  "displayName": "Datadog Observe",
+  "description": "Production numbers from Datadog APM above your routes and service methods: requests, latency and errors, right in the editor.",
+  "version": "0.1.0",
+  "publisher": "mechflow",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "datadog",
+    "apm",
+    "observability",
+    "codelens",
+    "routing-controllers",
+    "nestjs",
+    "express"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:typescript"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "datadogObserve.signIn",
+        "title": "Sign In (Set Datadog Keys)",
+        "category": "Datadog Observe"
+      },
+      {
+        "command": "datadogObserve.signOut",
+        "title": "Sign Out",
+        "category": "Datadog Observe"
+      },
+      {
+        "command": "datadogObserve.toggle",
+        "title": "Toggle On/Off",
+        "category": "Datadog Observe"
+      },
+      {
+        "command": "datadogObserve.setTimeRange",
+        "title": "Set Time Range",
+        "category": "Datadog Observe"
+      },
+      {
+        "command": "datadogObserve.refresh",
+        "title": "Refresh",
+        "category": "Datadog Observe"
+      },
+      {
+        "command": "datadogObserve.showWhatIsSent",
+        "title": "Show What Is Sent for This File",
+        "category": "Datadog Observe"
+      },
+      {
+        "command": "datadogObserve.menu",
+        "title": "Menu",
+        "category": "Datadog Observe"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "datadogObserve.menu",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Datadog Observe",
+      "properties": {
+        "datadogObserve.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Datadog numbers above routes and methods."
+        },
+        "datadogObserve.site": {
+          "type": "string",
+          "default": "datadoghq.com",
+          "enum": [
+            "datadoghq.com",
+            "us3.datadoghq.com",
+            "us5.datadoghq.com",
+            "datadoghq.eu",
+            "ap1.datadoghq.com",
+            "ap2.datadoghq.com",
+            "ddog-gov.com"
+          ],
+          "enumDescriptions": [
+            "US1",
+            "US3",
+            "US5",
+            "EU1",
+            "AP1",
+            "AP2",
+            "US1-FED"
+          ],
+          "description": "Your Datadog site."
+        },
+        "datadogObserve.service": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Datadog service name (DD_SERVICE). Leave empty to use the \"name\" field of the nearest package.json."
+        },
+        "datadogObserve.env": {
+          "type": "string",
+          "default": "prod",
+          "scope": "resource",
+          "description": "Datadog env tag (DD_ENV) to read numbers from. Leave empty to include every env."
+        },
+        "datadogObserve.timeRange": {
+          "type": "string",
+          "default": "24h",
+          "enum": [
+            "1h",
+            "24h",
+            "7d"
+          ],
+          "description": "Time range the numbers cover."
+        },
+        "datadogObserve.routePrefix": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Prefix every route is mounted under that the extension can't read from the source, e.g. routing-controllers `routePrefix: \"/api\"` or NestJS `app.setGlobalPrefix(\"api\")`."
+        },
+        "datadogObserve.routeOperation": {
+          "type": "string",
+          "default": "express.request",
+          "scope": "resource",
+          "description": "Span (operation) name of incoming HTTP requests. dd-trace's Express integration uses `express.request`."
+        },
+        "datadogObserve.methodOperation": {
+          "type": "string",
+          "default": "app.method",
+          "scope": "resource",
+          "description": "Span (operation) name of your method-level spans. Their resource must be `ClassName.methodName` and they must be measured. See examples/tracing.ts."
+        },
+        "datadogObserve.showMethods": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show numbers above non-route methods (needs method-level spans, see examples/tracing.ts)."
+        },
+        "datadogObserve.apiBaseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Override the Datadog API base URL (e.g. a proxy). Leave empty to derive it from the site."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:integration": "node scripts/build.mjs && node test/integration/run.mjs",
+    "demo": "node scripts/build.mjs && node scripts/demo.mjs",
+    "package": "node scripts/build.mjs --production && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/vscode": "~1.90.0",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gentritabazi/datadog-observe-vscode.git"
+  }
+}
