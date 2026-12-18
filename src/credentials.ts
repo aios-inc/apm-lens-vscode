@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { type Credentials, DatadogClient, DatadogError } from "./datadog";
 
-const SECRET_KEY = "datadogObserve.credentials";
+const SECRET_KEY = "apmLens.credentials";
 
 export async function loadCredentials(
   secrets: vscode.SecretStorage
@@ -50,7 +50,7 @@ export async function promptAndStoreCredentials(
         value: "token" as const,
       },
     ],
-    { title: "Datadog Observe: Sign In", placeHolder: "How do you want to authenticate?" }
+    { title: "APM Lens: Sign In", placeHolder: "How do you want to authenticate?" }
   );
   if (!mode) return false;
 
@@ -77,12 +77,12 @@ export async function promptAndStoreCredentials(
     );
   } catch (err) {
     const message = err instanceof DatadogError ? err.message : String(err);
-    void vscode.window.showErrorMessage(`Datadog Observe: ${message}`);
+    void vscode.window.showErrorMessage(`APM Lens: ${message}`);
     return false;
   }
 
   await secrets.store(SECRET_KEY, JSON.stringify(credentials));
-  void vscode.window.showInformationMessage("Datadog Observe: signed in.");
+  void vscode.window.showInformationMessage("APM Lens: signed in.");
   return true;
 }
 

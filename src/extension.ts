@@ -8,7 +8,7 @@ import {
 } from "./credentials";
 import { type Credentials, DatadogClient } from "./datadog";
 import { TIME_RANGES, type TimeRange } from "./format";
-import { Insights, spanSearchQuery, windowFor } from "./insights";
+import { detectionQueries, Insights, spanSearchQuery, windowFor } from "./insights";
 import { parseSource } from "./parser";
 import { HoverProvider, LensProvider, OPEN_COMMAND } from "./providers";
 import { rawResourceName } from "./resources";
@@ -22,7 +22,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   let credentials: Credentials | undefined = await loadCredentials(context.secrets);
   // Integration tests and the demo can't type into the sign-in prompt. Never honored in an
   // installed extension (production mode).
-  const testCredentials = process.env.DATADOG_OBSERVE_TEST_CREDENTIALS;
+  const testCredentials = process.env.APM_LENS_TEST_CREDENTIALS;
   if (context.extensionMode !== vscode.ExtensionMode.Production && testCredentials) {
     credentials = JSON.parse(testCredentials) as Credentials;
   }
@@ -46,26 +46,26 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const lenses = new LensProvider(deps);
 
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90);
-  status.command = "datadogObserve.menu";
+  status.command = "apmLens.menu";
   const updateStatus = () => {
     const g = globalSettings();
     const error = insights.lastError;
     if (!credentials) {
       status.text = "$(graph) Datadog: Sign in";
-      status.tooltip = "Datadog Observe: set your Datadog keys";
-      status.command = "datadogObserve.signIn";
+      status.tooltip = "APM Lens: set your Datadog keys";
+      status.command = "apmLens.signIn";
     } else if (!g.enabled) {
       status.text = "$(graph) Datadog: off";
-      status.tooltip = "Datadog Observe is turned off";
-      status.command = "datadogObserve.menu";
+      status.tooltip = "APM Lens is turned off";
+      status.command = "apmLens.menu";
     } else if (error) {
       status.text = `$(warning) Datadog ${g.timeRange}`;
-      status.tooltip = `Datadog Observe: ${error.message}`;
-      status.command = "datadogObserve.menu";
+      status.tooltip = `APM Lens: ${error.message}`;
+      status.command = "apmLens.menu";
     } else {
       status.text = `$(graph) Datadog ${g.timeRange}`;
-      status.tooltip = `Datadog Observe: ${TIME_RANGES[g.timeRange].label}`;
-      status.command = "datadogObserve.menu";
+      status.tooltip = `APM Lens: ${TIME_RANGES[g.timeRange].label}`;
+      status.command = "apmLens.menu";
     }
   };
   updateStatus();
@@ -110,21 +110,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       vscode.env.openExternal(vscode.Uri.parse(url))
     ),
 
-    vscode.commands.registerCommand("datadogObserve.signIn", () =>
+    vscode.commands.registerCommand("apmLens.signIn", () =>
       promptAndStoreCredentials(context.secrets, makeClient)
     ),
 
-    vscode.commands.registerCommand("datadogObserve.signOut", async () => {
+    vscode.commands.registerCommand("apmLens.signOut", async () => {
       await clearCredentials(context.secrets);
-      void vscode.window.showInformationMessage("Datadog Observe: signed out.");
+      void vscode.window.showInformationMessage("APM Lens: signed out.");
     }),
 
-    vscode.commands.registerCommand("datadogObserve.toggle", async () => {
+    vscode.commands.registerCommand("apmLens.toggle", async () => {
       const c = vscode.workspace.getConfiguration(SECTION);
       await c.update("enabled", !globalSettings().enabled, vscode.ConfigurationTarget.Global);
     }),
 
-    vscode.commands.registerCommand("datadogObserve.setTimeRange", async () => {
+    vscode.commands.registerCommand("apmLens.setTimeRange", async () => {
       const current = globalSettings().timeRange;
       const pick = await vscode.window.showQuickPick(
         (Object.keys(TIME_RANGES) as TimeRange[]).map((r) => ({
@@ -132,7 +132,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           description: TIME_RANGES[r].label,
           picked: r === current,
         })),
-        { title: "Datadog Observe: Time Range" }
+        { title: "APM Lens: Time Range" }
       );
       if (!pick) return;
       await vscode.workspace
@@ -140,36 +140,36 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         .update("timeRange", pick.label, vscode.ConfigurationTarget.Global);
     }),
 
-    vscode.commands.registerCommand("datadogObserve.refresh", refreshAll),
+    vscode.commands.registerCommand("apmLens.refresh", refreshAll),
 
-    vscode.commands.registerCommand("datadogObserve.showWhatIsSent", () =>
+    vscode.commands.registerCommand("apmLens.showWhatIsSent", () =>
       showWhatIsSent(insights, () => client)
     ),
 
-    vscode.commands.registerCommand("datadogObserve.menu", async () => {
+    vscode.commands.registerCommand("apmLens.menu", async () => {
       const g = globalSettings();
       const items: (vscode.QuickPickItem & { command: string })[] = [
         {
           label: "$(clock) Time range",
           description: g.timeRange,
-          command: "datadogObserve.setTimeRange",
+          command: "apmLens.setTimeRange",
         },
-        { label: "$(refresh) Refresh", command: "datadogObserve.refresh" },
+        { label: "$(refresh) Refresh", command: "apmLens.refresh" },
         {
           label: g.enabled ? "$(eye-closed) Turn off" : "$(eye) Turn on",
-          command: "datadogObserve.toggle",
+          command: "apmLens.toggle",
         },
         {
           label: "$(info) Show what is sent for this file",
-          command: "datadogObserve.showWhatIsSent",
+          command: "apmLens.showWhatIsSent",
         },
         credentials
-          ? { label: "$(sign-out) Sign out", command: "datadogObserve.signOut" }
-          : { label: "$(sign-in) Sign in", command: "datadogObserve.signIn" },
+          ? { label: "$(sign-out) Sign out", command: "apmLens.signOut" }
+          : { label: "$(sign-in) Sign in", command: "apmLens.signIn" },
       ];
       const error = insights.lastError;
       const pick = await vscode.window.showQuickPick(items, {
-        title: "Datadog Observe",
+        title: "APM Lens",
         placeHolder: error ? `Last error: ${error.message}` : undefined,
       });
       if (pick) await vscode.commands.executeCommand(pick.command);
@@ -186,21 +186,22 @@ async function showWhatIsSent(
 ): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
-    void vscode.window.showInformationMessage("Datadog Observe: open a TypeScript file first.");
+    void vscode.window.showInformationMessage("APM Lens: open a TypeScript file first.");
     return;
   }
   const doc = editor.document;
   const settings = await documentSettings(doc);
   const g = globalSettings();
-  const lines: string[] = ["# Datadog Observe: what is sent for this file", ""];
+  const lines: string[] = ["# APM Lens: what is sent for this file", ""];
 
   if (!settings) {
     lines.push(
-      "Nothing. No Datadog service is configured for this file: set `datadogObserve.service`",
+      "Nothing. No Datadog service is configured for this file: set `apmLens.service`",
       "or add a package.json with a `name` above it."
     );
   } else {
-    const { scope } = settings;
+    const configured = settings.scope;
+    const scope = await insights.resolveScope(configured);
     const { targets } = parseSource(doc.getText(), doc.fileName, settings.routePrefix);
     const shown = g.showMethods ? targets : targets.filter((t) => t.kind === "route");
     const kinds = [
@@ -213,6 +214,7 @@ async function showWhatIsSent(
       `- Env: ${scope.env ? `\`${scope.env}\`` : "every env"}`,
       `- Time range: ${TIME_RANGES[scope.timeRange].label}`,
       `- Site: \`${g.site}\``,
+      `- Route span name: \`${scope.routeOperation}\` (${configured.routeOperation ? "from settings" : insights.detectedRouteOperation(configured) ? "detected" : "default, nothing detected yet"})`,
       "",
       "Source code, file names and folder names are never sent. Credentials go only in the",
       "`DD-API-KEY` / `DD-APPLICATION-KEY` (or `Authorization`) headers, which are not shown here.",
@@ -237,7 +239,21 @@ async function showWhatIsSent(
     } else if (kinds.length === 0) {
       lines.push("None for this file.");
     } else {
-      for (const req of insights.describe(scope, [...kinds], client)) {
+      const requests = insights.describe(scope, [...kinds], client);
+      if (!configured.routeOperation && kinds.includes("routes")) {
+        const toMs = Math.floor(Date.now() / 60_000) * 60_000;
+        requests.unshift(
+          ...detectionQueries(configured).map((q) =>
+            client.describeScalar(q.query, "sum", toMs - 7 * 24 * 60 * 60 * 1000, toMs)
+          )
+        );
+        lines.push(
+          "The first ones detect the route span name (once an hour per service): one hits query",
+          "per framework, over the last 7 days.",
+          ""
+        );
+      }
+      for (const req of requests) {
         lines.push(
           "```http",
           `${req.method} ${req.url}`,

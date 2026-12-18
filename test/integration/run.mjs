@@ -23,12 +23,12 @@ try {
       `--user-data-dir=${mkdtempSync(join(tmpdir(), "ddo-"))}`,
     ],
     extensionTestsEnv: {
-      DATADOG_OBSERVE_TEST_CREDENTIALS: JSON.stringify({
+      APM_LENS_TEST_CREDENTIALS: JSON.stringify({
         kind: "keys",
         apiKey: "k1",
         appKey: "a1",
       }),
-      DATADOG_OBSERVE_WORKSPACE: workspace,
+      APM_LENS_WORKSPACE: workspace,
     },
   });
 
@@ -47,8 +47,8 @@ try {
   const sent = JSON.stringify(requests.map((r) => r.body));
   if (sent.includes("tickets.ts") || sent.includes(workspace))
     fail("File names must never be sent");
-  // 4 route + 4 method queries for the current window, 2 for the hover's previous window.
-  if (scalar.length !== 10) fail(`Expected 10 scalar requests, got ${scalar.length}`);
+  // 6 to detect the route span name, 4 route + 4 method queries, 2 for the hover's previous window.
+  if (scalar.length !== 16) fail(`Expected 16 scalar requests, got ${scalar.length}`);
   console.log(`Mock Datadog saw ${requests.length} requests; wire checks passed.`);
 } catch (err) {
   console.error(err);

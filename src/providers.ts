@@ -5,7 +5,7 @@ import { type Insights, type Scope, spanSearchQuery, statsFor, windowFor } from 
 import { parseSource, type Target } from "./parser";
 import { hoverMarkdown, lensTitle, lensTooltip } from "./render";
 
-export const OPEN_COMMAND = "datadogObserve.openInDatadog";
+export const OPEN_COMMAND = "apmLens.openInDatadog";
 
 /** How long a hover waits for Datadog before showing what it already has. */
 const HOVER_TIMEOUT_MS = 4000;
@@ -20,14 +20,19 @@ interface Analyzed {
   targets: Target[];
 }
 
-async function analyze(doc: vscode.TextDocument): Promise<Analyzed | undefined> {
+async function analyze(
+  doc: vscode.TextDocument,
+  insights: Insights
+): Promise<Analyzed | undefined> {
   const settings = await documentSettings(doc);
   if (!settings) return undefined;
   const { targets } = parseSource(doc.getText(), doc.fileName, settings.routePrefix);
   const showMethods = globalSettings().showMethods;
+  const shown = showMethods ? targets : targets.filter((t) => t.kind === "route");
+  const needsRoutes = shown.some((t) => t.kind === "route");
   return {
-    scope: settings.scope,
-    targets: showMethods ? targets : targets.filter((t) => t.kind === "route"),
+    scope: needsRoutes ? await insights.resolveScope(settings.scope) : settings.scope,
+    targets: shown,
   };
 }
 
@@ -56,7 +61,7 @@ export class LensProvider implements vscode.CodeLensProvider, vscode.Disposable 
 
   async provideCodeLenses(doc: vscode.TextDocument): Promise<vscode.CodeLens[]> {
     if (!globalSettings().enabled || !this.deps.isSignedIn()) return [];
-    const analyzed = await analyze(doc);
+    const analyzed = await analyze(doc, this.deps.insights);
     if (!analyzed || analyzed.targets.length === 0) return [];
     const { scope, targets } = analyzed;
 
@@ -93,7 +98,7 @@ export class HoverProvider implements vscode.HoverProvider {
     position: vscode.Position
   ): Promise<vscode.Hover | undefined> {
     if (!globalSettings().enabled || !this.deps.isSignedIn()) return undefined;
-    const analyzed = await analyze(doc);
+    const analyzed = await analyze(doc, this.deps.insights);
     if (!analyzed) return undefined;
     const target = analyzed.targets.find(
       (t) =>

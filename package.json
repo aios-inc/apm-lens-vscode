@@ -1,11 +1,23 @@
 {
-  "name": "datadog-observe",
-  "displayName": "Datadog Observe",
-  "description": "Production numbers from Datadog APM above your routes and service methods: requests, latency and errors, right in the editor.",
+  "name": "apm-lens-datadog",
+  "displayName": "APM Lens for Datadog",
+  "description": "Datadog APM numbers above your routes and service methods: requests, latency and errors, right in the editor. Not affiliated with Datadog.",
   "version": "0.1.0",
-  "publisher": "mechflow",
+  "publisher": "aios-inc",
   "license": "MIT",
-  "private": true,
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#0F172A",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/aios-inc/apm-lens-vscode#readme",
+  "bugs": {
+    "url": "https://github.com/aios-inc/apm-lens-vscode/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aios-inc/apm-lens-vscode.git"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -18,9 +30,13 @@
     "apm",
     "observability",
     "codelens",
-    "routing-controllers",
+    "performance",
+    "latency",
     "nestjs",
-    "express"
+    "express",
+    "fastify",
+    "koa",
+    "routing-controllers"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
@@ -29,58 +45,58 @@
   "contributes": {
     "commands": [
       {
-        "command": "datadogObserve.signIn",
+        "command": "apmLens.signIn",
         "title": "Sign In (Set Datadog Keys)",
-        "category": "Datadog Observe"
+        "category": "APM Lens"
       },
       {
-        "command": "datadogObserve.signOut",
+        "command": "apmLens.signOut",
         "title": "Sign Out",
-        "category": "Datadog Observe"
+        "category": "APM Lens"
       },
       {
-        "command": "datadogObserve.toggle",
+        "command": "apmLens.toggle",
         "title": "Toggle On/Off",
-        "category": "Datadog Observe"
+        "category": "APM Lens"
       },
       {
-        "command": "datadogObserve.setTimeRange",
+        "command": "apmLens.setTimeRange",
         "title": "Set Time Range",
-        "category": "Datadog Observe"
+        "category": "APM Lens"
       },
       {
-        "command": "datadogObserve.refresh",
+        "command": "apmLens.refresh",
         "title": "Refresh",
-        "category": "Datadog Observe"
+        "category": "APM Lens"
       },
       {
-        "command": "datadogObserve.showWhatIsSent",
+        "command": "apmLens.showWhatIsSent",
         "title": "Show What Is Sent for This File",
-        "category": "Datadog Observe"
+        "category": "APM Lens"
       },
       {
-        "command": "datadogObserve.menu",
+        "command": "apmLens.menu",
         "title": "Menu",
-        "category": "Datadog Observe"
+        "category": "APM Lens"
       }
     ],
     "menus": {
       "commandPalette": [
         {
-          "command": "datadogObserve.menu",
+          "command": "apmLens.menu",
           "when": "false"
         }
       ]
     },
     "configuration": {
-      "title": "Datadog Observe",
+      "title": "APM Lens",
       "properties": {
-        "datadogObserve.enabled": {
+        "apmLens.enabled": {
           "type": "boolean",
           "default": true,
           "description": "Show Datadog numbers above routes and methods."
         },
-        "datadogObserve.site": {
+        "apmLens.site": {
           "type": "string",
           "default": "datadoghq.com",
           "enum": [
@@ -103,19 +119,19 @@
           ],
           "description": "Your Datadog site."
         },
-        "datadogObserve.service": {
+        "apmLens.service": {
           "type": "string",
           "default": "",
           "scope": "resource",
           "description": "Datadog service name (DD_SERVICE). Leave empty to use the \"name\" field of the nearest package.json."
         },
-        "datadogObserve.env": {
+        "apmLens.env": {
           "type": "string",
           "default": "prod",
           "scope": "resource",
           "description": "Datadog env tag (DD_ENV) to read numbers from. Leave empty to include every env."
         },
-        "datadogObserve.timeRange": {
+        "apmLens.timeRange": {
           "type": "string",
           "default": "24h",
           "enum": [
@@ -125,30 +141,30 @@
           ],
           "description": "Time range the numbers cover."
         },
-        "datadogObserve.routePrefix": {
+        "apmLens.routePrefix": {
           "type": "string",
           "default": "",
           "scope": "resource",
           "description": "Prefix every route is mounted under that the extension can't read from the source, e.g. routing-controllers `routePrefix: \"/api\"` or NestJS `app.setGlobalPrefix(\"api\")`."
         },
-        "datadogObserve.routeOperation": {
+        "apmLens.routeOperation": {
           "type": "string",
-          "default": "express.request",
+          "default": "",
           "scope": "resource",
-          "description": "Span (operation) name of incoming HTTP requests. dd-trace's Express integration uses `express.request`."
+          "description": "Span (operation) name of incoming HTTP requests. Leave empty to detect it from your traffic: `express.request`, `fastify.request`, `koa.request`, `hapi.request`, `restify.request` or `web.request` (plain Node `http`, or NestJS on its own platform), whichever has the most requests."
         },
-        "datadogObserve.methodOperation": {
+        "apmLens.methodOperation": {
           "type": "string",
           "default": "app.method",
           "scope": "resource",
           "description": "Span (operation) name of your method-level spans. Their resource must be `ClassName.methodName` and they must be measured. See examples/tracing.ts."
         },
-        "datadogObserve.showMethods": {
+        "apmLens.showMethods": {
           "type": "boolean",
           "default": true,
           "description": "Show numbers above non-route methods (needs method-level spans, see examples/tracing.ts)."
         },
-        "datadogObserve.apiBaseUrl": {
+        "apmLens.apiBaseUrl": {
           "type": "string",
           "default": "",
           "description": "Override the Datadog API base URL (e.g. a proxy). Leave empty to derive it from the site."
@@ -164,7 +180,8 @@
     "test": "vitest run",
     "test:integration": "node scripts/build.mjs && node test/integration/run.mjs",
     "demo": "node scripts/build.mjs && node scripts/demo.mjs",
-    "package": "node scripts/build.mjs --production && vsce package --no-dependencies"
+    "package": "node scripts/build.mjs --production && vsce package --no-dependencies",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
@@ -172,12 +189,10 @@
     "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
+    "ovsx": "^1.5.0",
+    "prettier": "^3.10.3",
     "typescript": "^5.9.3",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/gentritabazi/datadog-observe-vscode.git"
   }
 }

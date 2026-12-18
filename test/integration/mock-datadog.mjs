@@ -82,17 +82,17 @@ export async function startMockDatadog() {
   return { server, requests, port: server.address().port };
 }
 
-/** A workspace that looks like mechflow-api, pointed at the mock. */
+/** A workspace that looks like tickets-api, pointed at the mock. */
 export function createSampleWorkspace(port) {
-  const workspace = mkdtempSync(join(tmpdir(), "dd-observe-"));
+  const workspace = mkdtempSync(join(tmpdir(), "apm-lens-"));
   mkdirSync(join(workspace, ".vscode"));
   mkdirSync(join(workspace, "src"));
-  writeFileSync(join(workspace, "package.json"), JSON.stringify({ name: "mechflow-api" }));
+  writeFileSync(join(workspace, "package.json"), JSON.stringify({ name: "tickets-api" }));
   writeFileSync(
     join(workspace, ".vscode/settings.json"),
     JSON.stringify({
-      "datadogObserve.apiBaseUrl": `http://127.0.0.1:${port}`,
-      "datadogObserve.routePrefix": "/api",
+      "apmLens.apiBaseUrl": `http://127.0.0.1:${port}`,
+      "apmLens.routePrefix": "/api",
     })
   );
   writeFileSync(

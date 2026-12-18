@@ -4,7 +4,7 @@ import * as vscode from "vscode";
 import { isTimeRange, type TimeRange } from "./format";
 import type { Scope } from "./insights";
 
-export const SECTION = "datadogObserve";
+export const SECTION = "apmLens";
 
 export interface GlobalSettings {
   enabled: boolean;
@@ -51,8 +51,7 @@ export async function documentSettings(
     scope: {
       service,
       env: c.get<string>("env", "prod").trim(),
-      routeOperation:
-        c.get<string>("routeOperation", "express.request").trim() || "express.request",
+      routeOperation: c.get<string>("routeOperation", "").trim(),
       methodOperation: c.get<string>("methodOperation", "app.method").trim() || "app.method",
       timeRange: globalSettings().timeRange,
     },

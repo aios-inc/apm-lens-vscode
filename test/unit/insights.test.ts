@@ -11,7 +11,7 @@ import {
 import { parseSource } from "../../src/parser";
 
 const scope: Scope = {
-  service: "mechflow-api",
+  service: "tickets-api",
   env: "prod",
   routeOperation: "express.request",
   methodOperation: "app.method",
@@ -38,29 +38,29 @@ describe("querySpecs", () => {
       [
         "hits",
         "sum",
-        "sum:trace.express.request.hits{service:mechflow-api,env:prod} by {resource_name}.as_count()",
+        "sum:trace.express.request.hits{service:tickets-api,env:prod} by {resource_name}.as_count()",
       ],
       [
         "errors",
         "sum",
-        "sum:trace.express.request.errors{service:mechflow-api,env:prod} by {resource_name}.as_count()",
+        "sum:trace.express.request.errors{service:tickets-api,env:prod} by {resource_name}.as_count()",
       ],
       [
         "p50",
         "percentile",
-        "p50:trace.express.request{service:mechflow-api,env:prod} by {resource_name}",
+        "p50:trace.express.request{service:tickets-api,env:prod} by {resource_name}",
       ],
       [
         "p95",
         "percentile",
-        "p95:trace.express.request{service:mechflow-api,env:prod} by {resource_name}",
+        "p95:trace.express.request{service:tickets-api,env:prod} by {resource_name}",
       ],
     ]);
   });
 
   it("uses avg for methods and drops env when empty", () => {
     const q = querySpecs({ ...scope, env: "" }, "methods");
-    expect(q[2].query).toBe("avg:trace.app.method{service:mechflow-api} by {resource_name}");
+    expect(q[2].query).toBe("avg:trace.app.method{service:tickets-api} by {resource_name}");
   });
 });
 
@@ -68,7 +68,7 @@ describe("spanSearchQuery", () => {
   it("quotes the raw resource name", () => {
     const [t] = parseSource(`@JsonController("/t") class T { @Get("/:id") one() {} }`).targets;
     expect(spanSearchQuery(scope, t, "status:error")).toBe(
-      'service:mechflow-api env:prod operation_name:express.request resource_name:"GET /t/:id" status:error'
+      'service:tickets-api env:prod operation_name:express.request resource_name:"GET /t/:id" status:error'
     );
   });
 
@@ -199,5 +199,59 @@ class TicketService { assign() {} }
     );
     expect(await insights.get(scope, "routes")).toBeUndefined();
     expect(await insights.recentErrors(scope, targets[0])).toEqual([]);
+  });
+});
+
+describe("route span name detection", () => {
+  const auto: Scope = { ...scope, routeOperation: "" };
+
+  it("keeps a configured span name without querying", async () => {
+    const { client, scalar } = fakeClient({});
+    const insights = new Insights(() => client);
+    expect((await insights.resolveScope(scope)).routeOperation).toBe("express.request");
+    expect(scalar).not.toHaveBeenCalled();
+  });
+
+  it("picks the span name with the most traffic and caches it", async () => {
+    const { client, scalar } = fakeClient({
+      "sum:trace.express.request.hits": { "get_/health": 3 },
+      "sum:trace.web.request.hits": { "get_/orders": 900, "post_/orders": 100 },
+    });
+    let now = 1_000_000_000;
+    const insights = new Insights(
+      () => client,
+      () => now
+    );
+
+    expect((await insights.resolveScope(auto)).routeOperation).toBe("web.request");
+    expect(scalar).toHaveBeenCalledTimes(6);
+    expect(scalar.mock.calls.map((c) => c[0])).toContain(
+      "sum:trace.fastify.request.hits{service:tickets-api,env:prod} by {resource_name}.as_count()"
+    );
+    expect(insights.detectedRouteOperation(auto)).toBe("web.request");
+
+    now += 30 * 60 * 1000;
+    await insights.resolveScope(auto);
+    expect(scalar).toHaveBeenCalledTimes(6);
+  });
+
+  it("falls back to express.request when nothing has traffic, and retries later", async () => {
+    const { client, scalar } = fakeClient({});
+    let now = 1_000_000_000;
+    const insights = new Insights(
+      () => client,
+      () => now
+    );
+
+    expect((await insights.resolveScope(auto)).routeOperation).toBe("express.request");
+    expect(insights.detectedRouteOperation(auto)).toBeUndefined();
+    now += 5 * 60 * 1000;
+    await insights.resolveScope(auto);
+    expect(scalar).toHaveBeenCalledTimes(12);
+  });
+
+  it("falls back without a client", async () => {
+    const insights = new Insights(() => undefined);
+    expect((await insights.resolveScope(auto)).routeOperation).toBe("express.request");
   });
 });

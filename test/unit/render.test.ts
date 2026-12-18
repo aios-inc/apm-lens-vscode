@@ -12,7 +12,7 @@ import { parseSource } from "../../src/parser";
 import { escapeMd, hoverMarkdown, lensTitle } from "../../src/render";
 
 const scope: Scope = {
-  service: "mechflow-api",
+  service: "tickets-api",
   env: "prod",
   routeOperation: "express.request",
   methodOperation: "app.method",
@@ -104,7 +104,7 @@ describe("hoverMarkdown", () => {
       traceUrl: (id) => `https://app.datadoghq.com/apm/trace/${id}`,
       now: Date.parse("2026-12-17T12:00:00Z"),
     });
-    expect(md).toContain("**GET /tickets/:id** · last 24 hours · `mechflow-api` · `prod`");
+    expect(md).toContain("**GET /tickets/:id** · last 24 hours · `tickets-api` · `prod`");
     expect(md).toContain("| 28.8k (1.2k req/h) | 12 (0.04%) | 42ms | 184ms | 160ms (+15%) |");
     expect(md).toContain(
       "- 3m ago · 500 · TypeError: Cannot read properties of undefined \\(reading 'id'\\) · [trace](https://app.datadoghq.com/apm/trace/abc)"

@@ -1,18 +1,18 @@
 /**
- * Datadog tracing for an Express / routing-controllers / TypeDI API (e.g. mechflow-api).
+ * Datadog tracing for an Express / routing-controllers / TypeDI API (e.g. tickets-api).
  *
  * Route numbers need nothing beyond dd-trace: its Express integration names every request span
  * `express.request` with the resource `GET /tickets/:id`.
  *
  * Numbers above service methods need method-level spans. `@Traced()` below wraps every method of a
  * class in a *measured* span named `app.method` with the resource `ClassName.methodName`, which is
- * what the extension looks for (see the `datadogObserve.methodOperation` setting). Measured spans
+ * what the extension looks for (see the `apmLens.methodOperation` setting). Measured spans
  * get trace metrics (`trace.app.method.hits`, `.errors`, latency) from 100% of traffic, even when
  * traces are sampled.
  *
  * Setup:
  *   npm i dd-trace
- *   DD_SERVICE=mechflow-api DD_ENV=prod DD_VERSION=$GIT_SHA \
+ *   DD_SERVICE=tickets-api DD_ENV=prod DD_VERSION=$GIT_SHA \
  *     node --import dd-trace/register.js dist/server.js
  *
  * `--import dd-trace/register.js` starts the tracer before your ESM code loads, so Express is
@@ -20,7 +20,7 @@
  */
 import tracer from "dd-trace";
 
-/** Operation name of method spans; keep in sync with `datadogObserve.methodOperation`. */
+/** Operation name of method spans; keep in sync with `apmLens.methodOperation`. */
 export const METHOD_OPERATION = "app.method";
 
 /**

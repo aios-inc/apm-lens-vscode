@@ -48,6 +48,19 @@ interface QuerySpec {
 export const CACHE_TTL_MS = 5 * 60 * 1000;
 const DEFAULT_BACKOFF_MS = 60 * 1000;
 
+/** Span names dd-trace gives incoming HTTP requests, by framework. Tried in order when detecting. */
+export const ROUTE_OPERATIONS = [
+  "express.request",
+  "fastify.request",
+  "koa.request",
+  "hapi.request",
+  "restify.request",
+  "web.request",
+] as const;
+export const FALLBACK_ROUTE_OPERATION = "express.request";
+const DETECTED_TTL_MS = 60 * 60 * 1000;
+const DETECTION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
 export function operationFor(scope: Scope, kind: TableKind): string {
   return kind === "routes" ? scope.routeOperation : scope.methodOperation;
 }
@@ -56,6 +69,15 @@ function tagFilter(scope: Scope): string {
   const tags = [`service:${normalizeTagValue(scope.service)}`];
   if (scope.env) tags.push(`env:${normalizeTagValue(scope.env)}`);
   return tags.join(",");
+}
+
+/** One hits query per known span name; the one with the most traffic is the service's. */
+export function detectionQueries(scope: Scope): { operation: string; query: string }[] {
+  const filter = tagFilter(scope);
+  return ROUTE_OPERATIONS.map((operation) => ({
+    operation,
+    query: `sum:trace.${operation}.hits{${filter}} by {resource_name}.as_count()`,
+  }));
 }
 
 /** The metrics queries behind a table. Routes get p50 + p95; methods get avg + p95. */
@@ -135,6 +157,8 @@ export class Insights {
   private readonly inflight = new Map<string, Promise<Table | undefined>>();
   private readonly spans = new Map<string, { at: number; value: SpanSummary[] }>();
   private readonly listeners = new Set<Listener>();
+  private readonly detected = new Map<string, { at: number; operation?: string }>();
+  private readonly detecting = new Map<string, Promise<string | undefined>>();
   private backoffUntil = 0;
   lastError: DatadogError | undefined;
 
@@ -152,9 +176,64 @@ export class Insights {
   clear(): void {
     this.tables.clear();
     this.spans.clear();
+    this.detected.clear();
     this.backoffUntil = 0;
     this.lastError = undefined;
     this.emit();
+  }
+
+  /**
+   * The scope with its route span name filled in. An empty `routeOperation` means "detect": the
+   * span name with the most traffic for the service wins, and the answer is cached for an hour.
+   */
+  async resolveScope(scope: Scope): Promise<Scope> {
+    if (scope.routeOperation) return scope;
+    const operation = (await this.detectRouteOperation(scope)) ?? FALLBACK_ROUTE_OPERATION;
+    return { ...scope, routeOperation: operation };
+  }
+
+  /** The detected route span name, if detection already ran for this service. */
+  detectedRouteOperation(scope: Scope): string | undefined {
+    return this.detected.get(detectionKey(scope))?.operation;
+  }
+
+  private detectRouteOperation(scope: Scope): Promise<string | undefined> {
+    const key = detectionKey(scope);
+    const cached = this.detected.get(key);
+    const ttl = cached?.operation ? DETECTED_TTL_MS : this.ttlMs;
+    if (cached && this.now() - cached.at < ttl) return Promise.resolve(cached.operation);
+
+    const running = this.detecting.get(key);
+    if (running) return running;
+
+    const client = this.getClient();
+    if (!client || this.now() < this.backoffUntil) return Promise.resolve(cached?.operation);
+
+    const toMs = Math.floor(this.now() / 60_000) * 60_000;
+    const fromMs = toMs - DETECTION_WINDOW_MS;
+    const promise = Promise.all(
+      detectionQueries(scope).map(async ({ operation, query }) => {
+        const byResource = await client.scalar(query, "sum", fromMs, toMs);
+        let hits = 0;
+        for (const value of byResource.values()) hits += value;
+        return { operation, hits };
+      })
+    )
+      .then((counts) => {
+        const best = counts.reduce<{ operation?: string; hits: number }>(
+          (top, c) => (c.hits > top.hits ? c : top),
+          { hits: 0 }
+        );
+        this.detected.set(key, { at: this.now(), operation: best.operation });
+        return best.operation;
+      })
+      .catch((err) => {
+        this.handleError(err);
+        return cached?.operation;
+      })
+      .finally(() => this.detecting.delete(key));
+    this.detecting.set(key, promise);
+    return promise;
   }
 
   /** Cached table right away; starts a refresh in the background when missing or stale. */
@@ -280,6 +359,10 @@ export class Insights {
   private emit(): void {
     for (const l of this.listeners) l();
   }
+}
+
+function detectionKey(scope: Scope): string {
+  return [scope.service, scope.env].join("|");
 }
 
 function tableKey(scope: Scope, kind: TableKind, periodsBack: number): string {

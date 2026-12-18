@@ -1,0 +1,30 @@
+name: Bug report
+description: A lens, hover or setting doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected to see, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code
+      description: A small controller or service that shows the problem. Leave out anything private.
+      render: ts
+  - type: input
+    id: framework
+    attributes:
+      label: Framework and dd-trace version
+      placeholder: NestJS 11 on Fastify, dd-trace 5.x
+  - type: input
+    id: versions
+    attributes:
+      label: Extension and editor versions
+      placeholder: APM Lens 0.1.0, VS Code 1.100
+  - type: markdown
+    attributes:
+      value: Never paste API keys, application keys, access tokens or trace data.

@@ -15,11 +15,11 @@ async function waitFor(fn, timeoutMs = 20000) {
 }
 
 async function run() {
-  const file = path.join(process.env.DATADOG_OBSERVE_WORKSPACE, "src/tickets.ts");
+  const file = path.join(process.env.APM_LENS_WORKSPACE, "src/tickets.ts");
   const doc = await vscode.workspace.openTextDocument(file);
   await vscode.window.showTextDocument(doc);
 
-  const ext = vscode.extensions.all.find((e) => e.packageJSON.name === "datadog-observe");
+  const ext = vscode.extensions.all.find((e) => e.packageJSON.name === "apm-lens-datadog");
   assert.ok(ext, "extension is installed");
   await ext.activate();
 
@@ -44,7 +44,7 @@ async function run() {
   assert.equal(byLine[12].title, "$(pulse) 1.2k req/h · p95 184ms · 12 errors (0.04%)"); // GET /api/tickets/:id
   assert.equal(byLine[17].title, "$(pulse) 5 req/h · p95 310ms · 0 errors"); // POST /api/tickets
   assert.equal(byLine[22], undefined, "routes without traffic get no lens");
-  assert.equal(byLine[12].command, "datadogObserve.openInDatadog");
+  assert.equal(byLine[12].command, "apmLens.openInDatadog");
   assert.match(byLine[12].arguments[0], /^https:\/\/app\.datadoghq\.com\/apm\/traces\?/);
   assert.ok(
     decodeURIComponent(byLine[12].arguments[0]).includes('resource_name:"GET /api/tickets/:id"')

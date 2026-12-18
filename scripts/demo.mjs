@@ -29,7 +29,7 @@ const child = spawn(
     stdio: "ignore",
     env: {
       ...process.env,
-      DATADOG_OBSERVE_TEST_CREDENTIALS: JSON.stringify({
+      APM_LENS_TEST_CREDENTIALS: JSON.stringify({
         kind: "keys",
         apiKey: "demo",
         appKey: "demo",
